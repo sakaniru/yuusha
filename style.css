@@ -185,6 +185,32 @@ h1 {
   letter-spacing: 0.03em;
 }
 
+.sound-toggle {
+  position: absolute;
+  top: 11px;
+  right: 16px;
+  z-index: 6;
+  padding: 6px 9px;
+  border: 1px solid rgba(220, 228, 246, 0.16);
+  border-radius: 20px;
+  color: #d7deec;
+  background: rgba(18, 24, 37, 0.76);
+  cursor: pointer;
+  font-size: 9px;
+  font-weight: 700;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.sound-toggle:hover {
+  border-color: rgba(245, 198, 108, 0.58);
+  background: rgba(35, 42, 59, 0.96);
+}
+
+.sound-toggle:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
 .live-dot {
   display: inline-block;
   width: 6px;
@@ -699,11 +725,66 @@ h1 {
 }
 
 .battlefield.is-hit .boss-token {
-  animation: hit-flash 270ms ease;
+  animation: boss-white-flash var(--flash-duration, 260ms) ease;
 }
 
 .battlefield.is-hit .boss-shadow {
   background: rgba(250, 111, 114, 0.5);
+}
+
+.battlefield.is-shaking {
+  animation: battlefield-shake var(--shake-duration, 300ms) ease-out;
+}
+
+.battlefield.is-hitstop .fighter-token,
+.battlefield.is-hitstop .damage-number {
+  animation-play-state: paused !important;
+}
+
+.player-fighter.is-attacking .fighter-token {
+  animation: player-lunge var(--attack-duration, 280ms) cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+
+.player-fighter.is-attacking .fighter-shadow {
+  animation: shadow-lunge var(--attack-duration, 280ms) ease-out;
+}
+
+.boss-fighter.is-counterattacking .boss-token {
+  animation: boss-counter-lunge var(--attack-duration, 240ms) cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+
+.boss-fighter.is-counterattacking .fighter-shadow {
+  animation: shadow-lunge var(--attack-duration, 240ms) ease-out;
+}
+
+.damage-number {
+  position: absolute;
+  z-index: 5;
+  color: #fff0c4;
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1;
+  pointer-events: none;
+  text-shadow: 0 2px 2px rgba(17, 18, 25, 0.9), 0 0 16px currentColor;
+  white-space: nowrap;
+  animation: damage-float var(--damage-duration, 850ms) cubic-bezier(0.18, 0.7, 0.25, 1) forwards;
+}
+
+.damage-number--player {
+  color: #ff9a9f;
+}
+
+.damage-number.is-special {
+  font-size: 31px;
+}
+
+.damage-number.is-heavy {
+  color: #ffb66d;
+}
+
+.damage-number.is-ultimate {
+  color: #d8b8ff;
+  font-size: 38px;
 }
 
 @keyframes idle-float {
@@ -711,10 +792,42 @@ h1 {
   50% { transform: translateY(-5px); }
 }
 
-@keyframes hit-flash {
-  0%, 100% { filter: brightness(1); transform: translateX(0); }
-  30% { filter: brightness(1.8); transform: translateX(-5px); }
-  65% { filter: brightness(1.15); transform: translateX(4px); }
+@keyframes boss-white-flash {
+  0%, 100% { filter: brightness(1); }
+  24% { filter: brightness(2.8) grayscale(1); }
+  46% { filter: brightness(1.2) grayscale(0.5); }
+  68% { filter: brightness(2.4) grayscale(1); }
+}
+
+@keyframes battlefield-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}
+
+@keyframes player-lunge {
+  0%, 100% { transform: translateX(0) scale(1); }
+  38% { transform: translateX(28px) scale(1.06); }
+  62% { transform: translateX(34px) scale(1.04); }
+}
+
+@keyframes boss-counter-lunge {
+  0%, 100% { transform: translateX(0) scale(1); }
+  38% { transform: translateX(-20px) scale(1.04); }
+  62% { transform: translateX(-24px) scale(1.03); }
+}
+
+@keyframes shadow-lunge {
+  0%, 100% { transform: scaleX(1); }
+  45%, 65% { transform: scaleX(0.72); }
+}
+
+@keyframes damage-float {
+  0% { opacity: 0; transform: translate(-50%, 0) scale(0.72); }
+  14% { opacity: 1; transform: translate(-50%, -8px) scale(1.08); }
+  100% { opacity: 0; transform: translate(-50%, -70px) scale(0.94); }
 }
 
 @keyframes modal-enter {
@@ -788,6 +901,12 @@ h1 {
 }
 
 @media (max-width: 440px) {
+  .sound-toggle {
+    top: 40px;
+    right: auto;
+    left: 11px;
+  }
+
   .battlefield {
     height: 310px;
   }

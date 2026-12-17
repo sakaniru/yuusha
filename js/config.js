@@ -37,6 +37,47 @@
         armor: Object.freeze(['龍鱗胸甲'])
       })
     }),
+    feedback: Object.freeze({
+      playerAttackMs: 280,
+      bossAttackMs: 240,
+      bossFlashMs: 260,
+      shakeMs: 300,
+      damageFloatMs: 850,
+      hitstopMs: Object.freeze({
+        heavy: 80,
+        ultimate: 110,
+        partBreak: 120
+      }),
+      audio: Object.freeze({
+        masterVolume: 0.14,
+        envelopeMs: 8,
+        sounds: Object.freeze({
+          hit: Object.freeze([
+            Object.freeze({ frequency: 240, endFrequency: 110, durationMs: 120, delayMs: 0, wave: 'triangle', volume: 0.75 })
+          ]),
+          heavy: Object.freeze([
+            Object.freeze({ frequency: 150, endFrequency: 55, durationMs: 210, delayMs: 0, wave: 'sawtooth', volume: 1 }),
+            Object.freeze({ frequency: 680, endFrequency: 330, durationMs: 95, delayMs: 35, wave: 'square', volume: 0.34 })
+          ]),
+          ultimate: Object.freeze([
+            Object.freeze({ frequency: 110, endFrequency: 42, durationMs: 330, delayMs: 0, wave: 'sawtooth', volume: 0.9 }),
+            Object.freeze({ frequency: 520, endFrequency: 180, durationMs: 260, delayMs: 35, wave: 'triangle', volume: 0.62 })
+          ]),
+          playerHit: Object.freeze([
+            Object.freeze({ frequency: 170, endFrequency: 68, durationMs: 190, delayMs: 0, wave: 'triangle', volume: 0.8 })
+          ]),
+          partBreak: Object.freeze([
+            Object.freeze({ frequency: 880, endFrequency: 1160, durationMs: 120, delayMs: 0, wave: 'sine', volume: 0.65 }),
+            Object.freeze({ frequency: 1320, endFrequency: 1760, durationMs: 180, delayMs: 75, wave: 'sine', volume: 0.8 })
+          ]),
+          victory: Object.freeze([
+            Object.freeze({ frequency: 523, endFrequency: 523, durationMs: 170, delayMs: 0, wave: 'sine', volume: 0.65 }),
+            Object.freeze({ frequency: 659, endFrequency: 659, durationMs: 170, delayMs: 120, wave: 'sine', volume: 0.65 }),
+            Object.freeze({ frequency: 784, endFrequency: 1046, durationMs: 380, delayMs: 240, wave: 'triangle', volume: 0.8 })
+          ])
+        })
+      })
+    }),
     renderIntervalMs: 100
   });
 }());

@@ -7,13 +7,169 @@
   var partButtons = Array.prototype.slice.call(document.querySelectorAll('.part-button'));
   var thresholdMarkers = Array.prototype.slice.call(document.querySelectorAll('.health-threshold'));
   var battlefield = document.querySelector('.battlefield');
-  var hitTimeout;
+  var playerFighter = document.getElementById('player-fighter');
+  var bossFighter = document.getElementById('boss-fighter');
+  var soundToggle = document.getElementById('sound-toggle');
+  var effectTimers = Object.create(null);
   var originalPartIcons = {};
+  var AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+  var audioContext = null;
+  var activeOscillators = [];
+  var soundEnabled = false;
 
   partButtons.forEach(function (button) {
     var partId = button.getAttribute('data-part');
     originalPartIcons[partId] = button.querySelector('.part-icon').textContent;
   });
+
+  playerFighter.querySelector('.player-token').style.setProperty('--attack-duration', config.feedback.playerAttackMs + 'ms');
+  playerFighter.querySelector('.fighter-shadow').style.setProperty('--attack-duration', config.feedback.playerAttackMs + 'ms');
+  bossFighter.querySelector('.boss-token').style.setProperty('--attack-duration', config.feedback.bossAttackMs + 'ms');
+  bossFighter.querySelector('.fighter-shadow').style.setProperty('--attack-duration', config.feedback.bossAttackMs + 'ms');
+  bossFighter.querySelector('.boss-token').style.setProperty('--flash-duration', config.feedback.bossFlashMs + 'ms');
+  battlefield.style.setProperty('--shake-duration', config.feedback.shakeMs + 'ms');
+
+  function playTimedClass(element, className, duration) {
+    if (effectTimers[className]) {
+      window.clearTimeout(effectTimers[className]);
+    }
+
+    element.classList.remove(className);
+    void element.offsetWidth;
+    element.classList.add(className);
+    effectTimers[className] = window.setTimeout(function () {
+      element.classList.remove(className);
+      delete effectTimers[className];
+    }, duration);
+  }
+
+  function showDamage(target, amount, skillId) {
+    var targetElement = target === 'player'
+      ? playerFighter.querySelector('.player-token')
+      : bossFighter.querySelector('.boss-token');
+    var targetRect = targetElement.getBoundingClientRect();
+    var battlefieldRect = battlefield.getBoundingClientRect();
+    var damageNumber = document.createElement('span');
+    var isSkill = skillId && skillId !== 'attack' && skillId !== 'bossAttack';
+
+    damageNumber.className = 'damage-number ' + (target === 'player' ? 'damage-number--player' : 'damage-number--boss');
+    if (isSkill) {
+      damageNumber.classList.add('is-special');
+    }
+    if (skillId === 'heavy') {
+      damageNumber.classList.add('is-heavy');
+    } else if (skillId === 'ultimate') {
+      damageNumber.classList.add('is-ultimate');
+    }
+    damageNumber.setAttribute('aria-hidden', 'true');
+    damageNumber.textContent = '-' + amount;
+    damageNumber.style.left = (targetRect.left - battlefieldRect.left + targetRect.width / 2) + 'px';
+    damageNumber.style.top = (targetRect.top - battlefieldRect.top + targetRect.height * 0.2) + 'px';
+    damageNumber.style.setProperty('--damage-duration', config.feedback.damageFloatMs + 'ms');
+    battlefield.appendChild(damageNumber);
+
+    var cleanupTimer = window.setTimeout(function () {
+      if (damageNumber.parentNode) {
+        damageNumber.parentNode.removeChild(damageNumber);
+      }
+    }, config.feedback.damageFloatMs + 150);
+    damageNumber.addEventListener('animationend', function () {
+      window.clearTimeout(cleanupTimer);
+      if (damageNumber.parentNode) {
+        damageNumber.parentNode.removeChild(damageNumber);
+      }
+    }, { once: true });
+  }
+
+  function playSound(soundId) {
+    if (!soundEnabled || !audioContext || audioContext.state === 'closed') {
+      return;
+    }
+
+    var tones = config.feedback.audio.sounds[soundId];
+    if (!tones) {
+      return;
+    }
+
+    var startTime = audioContext.currentTime;
+    tones.forEach(function (tone) {
+      var oscillator = audioContext.createOscillator();
+      var gain = audioContext.createGain();
+      var toneStart = startTime + tone.delayMs / 1000;
+      var toneEnd = toneStart + tone.durationMs / 1000;
+      var envelope = config.feedback.audio.envelopeMs / 1000;
+
+      oscillator.type = tone.wave;
+      oscillator.frequency.setValueAtTime(tone.frequency, toneStart);
+      oscillator.frequency.exponentialRampToValueAtTime(Math.max(1, tone.endFrequency), toneEnd);
+      gain.gain.setValueAtTime(0.0001, toneStart);
+      gain.gain.exponentialRampToValueAtTime(config.feedback.audio.masterVolume * tone.volume, toneStart + envelope);
+      gain.gain.exponentialRampToValueAtTime(0.0001, toneEnd);
+      oscillator.connect(gain);
+      gain.connect(audioContext.destination);
+      oscillator.onended = function () {
+        var oscillatorIndex = activeOscillators.indexOf(oscillator);
+        if (oscillatorIndex !== -1) {
+          activeOscillators.splice(oscillatorIndex, 1);
+        }
+        oscillator.disconnect();
+        gain.disconnect();
+      };
+      oscillator.start(toneStart);
+      oscillator.stop(toneEnd + 0.02);
+      activeOscillators.push(oscillator);
+    });
+  }
+
+  function stopActiveSounds() {
+    if (!audioContext) {
+      return;
+    }
+
+    activeOscillators.slice().forEach(function (oscillator) {
+      oscillator.stop(audioContext.currentTime);
+    });
+  }
+
+  function updateSoundToggle() {
+    soundToggle.textContent = soundEnabled ? '♫ 靜音' : '♪ 開啟音效';
+    soundToggle.setAttribute('aria-label', soundEnabled ? '靜音' : '開啟音效');
+    soundToggle.setAttribute('aria-pressed', String(soundEnabled));
+  }
+
+  function toggleSound() {
+    if (soundEnabled) {
+      soundEnabled = false;
+      stopActiveSounds();
+      updateSoundToggle();
+      return;
+    }
+    if (!AudioContextConstructor) {
+      setBattleLog('此瀏覽器不支援 Web Audio 音效。');
+      return;
+    }
+
+    if (!audioContext) {
+      audioContext = new AudioContextConstructor();
+    }
+    soundEnabled = true;
+    updateSoundToggle();
+    var resume = audioContext.state === 'suspended' ? audioContext.resume() : Promise.resolve();
+    resume.then(function () {
+      playSound('hit');
+    }).catch(function (error) {
+      if (!soundEnabled) {
+        return;
+      }
+      soundEnabled = false;
+      updateSoundToggle();
+      console.error('Unable to enable Web Audio.', error);
+      setBattleLog('音效無法啟用，請檢查瀏覽器權限。');
+    });
+  }
+
+  soundToggle.addEventListener('click', toggleSound);
+  updateSoundToggle();
 
   function setHealth(fill, bar, text, current, max, label) {
     var percentage = Math.max(0, Math.min(100, current / max * 100));
@@ -144,20 +300,32 @@
     battleLog.style.boxShadow = isImportant ? '0 0 22px rgba(245, 153, 85, 0.55)' : '';
   }
 
-  function flashBoss() {
-    window.clearTimeout(hitTimeout);
-    battlefield.classList.remove('is-hit');
-    void battlefield.offsetWidth;
-    battlefield.classList.add('is-hit');
-    hitTimeout = window.setTimeout(function () {
-      battlefield.classList.remove('is-hit');
-    }, 300);
+  function onBossHit(skillId, damage, partWasBroken) {
+    showDamage('boss', damage, skillId);
+    playTimedClass(playerFighter, 'is-attacking', config.feedback.playerAttackMs);
+    playTimedClass(battlefield, 'is-hit', config.feedback.bossFlashMs);
+    playSound(partWasBroken ? 'partBreak' : skillId);
+
+    var isPowerHit = skillId === 'heavy' || skillId === 'ultimate' || partWasBroken;
+    if (isPowerHit) {
+      var stopDuration = partWasBroken ? config.feedback.hitstopMs.partBreak : config.feedback.hitstopMs[skillId];
+      playTimedClass(battlefield, 'is-hitstop', stopDuration);
+      playTimedClass(battlefield, 'is-shaking', config.feedback.shakeMs);
+    }
+  }
+
+  function onPlayerHit(damage) {
+    showDamage('player', damage, 'bossAttack');
+    playTimedClass(bossFighter, 'is-counterattacking', config.feedback.bossAttackMs);
+    playSound('playerHit');
   }
 
   window.GameRenderer = {
     render: render,
     setBattleLog: setBattleLog,
-    flashBoss: flashBoss,
+    onBossHit: onBossHit,
+    onPlayerHit: onPlayerHit,
+    playSound: playSound,
     partIds: parts
   };
 }());

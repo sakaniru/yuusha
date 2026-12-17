@@ -89,10 +89,11 @@
       window.GameRenderer.setBattleLog('對熔岩巨龍造成 ' + skill.damage + ' 點傷害！');
     }
 
-    window.GameRenderer.flashBoss();
+    window.GameRenderer.onBossHit(skillId, skill.damage, brokePart);
 
     if (state.bossHp === 0) {
       state.result = 'win';
+      window.GameRenderer.playSound('victory');
     }
 
     render();
@@ -102,6 +103,7 @@
     if (!state.result && Date.now() >= state.nextBossAttackAt) {
       state.nextBossAttackAt = Date.now() + config.boss.attackIntervalMs;
       state.playerHp = Math.max(0, state.playerHp - config.boss.attackDamage);
+      window.GameRenderer.onPlayerHit(config.boss.attackDamage);
       window.GameRenderer.setBattleLog(
         '熔岩巨龍發動反擊！你受到 ' + config.boss.attackDamage + ' 點傷害。'
       );
