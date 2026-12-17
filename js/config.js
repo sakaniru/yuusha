@@ -2,26 +2,109 @@
   'use strict';
 
   window.GAME_CONFIG = Object.freeze({
-    boss: Object.freeze({
-      name: '熔岩巨龍',
-      level: 30,
-      maxHp: 1200,
-      defaultTarget: 'head',
-      attackIntervalMs: 4500,
-      attackDamage: 95,
-      phaseThresholds: Object.freeze([
-        Object.freeze({ percent: 70, label: '第二階段' }),
-        Object.freeze({ percent: 40, label: '狂暴階段' })
-      ]),
+    storageKey: 'brave-soul-local-save-v1',
+    defaultLevelId: 'slime-king',
+    defaultTarget: 'head',
+    partBreakThresholds: Object.freeze([
+      Object.freeze({ percent: 70, label: '第二階段' }),
+      Object.freeze({ percent: 40, label: '狂暴階段' })
+    ]),
+    levels: Object.freeze([
+      Object.freeze({
+        id: 'slime-king',
+        label: 'Lv.1 史萊姆王',
+        boss: Object.freeze({
+          name: '史萊姆王',
+          image: 'assets/boss_1.png',
+          level: 1,
+          maxHp: 900,
+          attackIntervalMs: 5000,
+          attackDamage: 65,
+          parts: Object.freeze({
+            head: Object.freeze({ name: '凝膠核心' }),
+            weapon: Object.freeze({ name: '黏液觸手' }),
+            armor: Object.freeze({ name: '史萊姆外殼' })
+          })
+        }),
+        rewardCoins: 80,
+        equipmentDrops: Object.freeze(['slime_blade', 'gel_armor']),
+        lootTable: Object.freeze({
+          victory: Object.freeze(['slime_gel']),
+          parts: Object.freeze({
+            head: Object.freeze(['slime_core']),
+            weapon: Object.freeze(['sticky_tendril']),
+            armor: Object.freeze(['gel_shell'])
+          })
+        })
+      }),
+      Object.freeze({
+        id: 'goblin-general',
+        label: 'Lv.2 哥布林將軍',
+        boss: Object.freeze({
+          name: '哥布林將軍',
+          image: 'assets/boss_2.png',
+          level: 12,
+          maxHp: 1500,
+          attackIntervalMs: 4300,
+          attackDamage: 95,
+          parts: Object.freeze({
+            head: Object.freeze({ name: '將軍頭盔' }),
+            weapon: Object.freeze({ name: '將軍戰斧' }),
+            armor: Object.freeze({ name: '將軍鎧甲' })
+          })
+        }),
+        rewardCoins: 160,
+        equipmentDrops: Object.freeze(['goblin_axe', 'general_armor']),
+        lootTable: Object.freeze({
+          victory: Object.freeze(['goblin_coin']),
+          parts: Object.freeze({
+            head: Object.freeze(['general_crest']),
+            weapon: Object.freeze(['heavy_axe_head']),
+            armor: Object.freeze(['goblin_plate'])
+          })
+        })
+      }),
+      Object.freeze({
+        id: 'dark-knight',
+        label: 'Lv.3 暗黑騎士',
+        boss: Object.freeze({
+          name: '暗黑騎士',
+          image: 'assets/boss_3.png',
+          level: 25,
+          maxHp: 2200,
+          attackIntervalMs: 3800,
+          attackDamage: 130,
+          parts: Object.freeze({
+            head: Object.freeze({ name: '暗黑面甲' }),
+            weapon: Object.freeze({ name: '闇騎長劍' }),
+            armor: Object.freeze({ name: '黑騎鎧甲' })
+          })
+        }),
+        rewardCoins: 300,
+        equipmentDrops: Object.freeze(['dark_blade', 'knight_armor']),
+        lootTable: Object.freeze({
+          victory: Object.freeze(['dark_essence']),
+          parts: Object.freeze({
+            head: Object.freeze(['dark_visor']),
+            weapon: Object.freeze(['knight_sword_shard']),
+            armor: Object.freeze(['shadow_plate'])
+          })
+        })
+      })
+    ]),
+    art: Object.freeze({
+      player: 'assets/player.png',
+      background: 'assets/bg_1.png',
       parts: Object.freeze({
-        head: Object.freeze({ name: '頭部' }),
-        weapon: Object.freeze({ name: '武器' }),
-        armor: Object.freeze({ name: '胸甲' })
+        head: 'assets/part_head.png',
+        weapon: 'assets/part_weapon.png',
+        armor: 'assets/part_chest.png'
       })
     }),
     player: Object.freeze({
       level: 28,
-      maxHp: 820,
+      baseMaxHp: 820,
+      baseAttackPower: 90,
       criticalHpPercent: 25
     }),
     skills: Object.freeze({
@@ -29,13 +112,34 @@
       heavy: Object.freeze({ name: '重擊', damage: 180, cooldownMs: 4000 }),
       ultimate: Object.freeze({ name: '必殺技', damage: 360, cooldownMs: 9000 })
     }),
-    lootTable: Object.freeze({
-      victory: Object.freeze(['巨龍徽章', '熔岩結晶']),
-      parts: Object.freeze({
-        head: Object.freeze(['龍角碎片']),
-        weapon: Object.freeze(['熔岩龍爪']),
-        armor: Object.freeze(['龍鱗胸甲'])
-      })
+    equipment: Object.freeze({
+      traveler_blade: Object.freeze({ name: '旅人短劍', slot: 'weapon', attackBonus: 0, maxHpBonus: 0 }),
+      traveler_coat: Object.freeze({ name: '旅人布甲', slot: 'armor', attackBonus: 0, maxHpBonus: 0 }),
+      slime_blade: Object.freeze({ name: '凝膠短刃', slot: 'weapon', attackBonus: 12, maxHpBonus: 0 }),
+      gel_armor: Object.freeze({ name: '凝膠護甲', slot: 'armor', attackBonus: 0, maxHpBonus: 70 }),
+      goblin_axe: Object.freeze({ name: '將軍戰斧', slot: 'weapon', attackBonus: 24, maxHpBonus: 0 }),
+      general_armor: Object.freeze({ name: '將軍板甲', slot: 'armor', attackBonus: 0, maxHpBonus: 130 }),
+      dark_blade: Object.freeze({ name: '暗黑長刃', slot: 'weapon', attackBonus: 40, maxHpBonus: 0 }),
+      knight_armor: Object.freeze({ name: '黑騎士重甲', slot: 'armor', attackBonus: 0, maxHpBonus: 220 })
+    }),
+    materials: Object.freeze({
+      slime_gel: '史萊姆黏液',
+      slime_core: '史萊姆核心',
+      sticky_tendril: '黏液觸手',
+      gel_shell: '凝膠外殼',
+      goblin_coin: '哥布林徽記',
+      general_crest: '將軍徽章',
+      heavy_axe_head: '戰斧碎片',
+      goblin_plate: '哥布林板甲片',
+      dark_essence: '暗影精華',
+      dark_visor: '暗黑面甲碎片',
+      knight_sword_shard: '闇騎長劍碎片',
+      shadow_plate: '黑騎鎧甲片'
+    }),
+    startingProfile: Object.freeze({
+      coins: 0,
+      equipment: Object.freeze(['traveler_blade', 'traveler_coat']),
+      equipped: Object.freeze({ weapon: 'traveler_blade', armor: 'traveler_coat' })
     }),
     feedback: Object.freeze({
       playerAttackMs: 280,

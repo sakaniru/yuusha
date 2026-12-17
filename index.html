@@ -9,18 +9,35 @@
 </head>
 <body>
   <main class="game-shell" aria-label="勇者之魂討伐戰">
+    <nav class="game-menu" aria-label="遊戲選單">
+      <div class="menu-level">
+        <span class="menu-label">目前關卡</span>
+        <strong id="current-level-label">Lv.1 史萊姆王</strong>
+      </div>
+      <div class="menu-coins">
+        <span class="coin-icon" aria-hidden="true">◈</span>
+        <span class="menu-label">金幣</span>
+        <strong id="coin-count">0</strong>
+      </div>
+      <div class="menu-actions">
+        <button class="menu-button" id="inventory-open" type="button">裝備背包</button>
+        <button class="menu-button menu-button-primary" id="level-open" type="button">切換關卡</button>
+      </div>
+      <span class="save-status" id="save-status" aria-live="polite">本機自動存檔</span>
+    </nav>
+
     <header class="boss-header">
       <div class="boss-heading">
         <div>
           <p class="eyebrow">BOSS RAID <span>・</span> 深淵討伐</p>
-          <h1>熔岩巨龍 <span class="boss-level" id="boss-level"></span></h1>
+          <h1><span id="boss-name">史萊姆王</span> <span class="boss-level" id="boss-level"></span></h1>
         </div>
         <div class="phase-badge" id="boss-phase">第一階段</div>
       </div>
       <div class="boss-health">
         <div class="health-labels">
-          <span>巨龍生命</span>
-          <span id="boss-health-text">1,200 / 1,200</span>
+          <span id="boss-health-label">BOSS 生命</span>
+          <span id="boss-health-text">900 / 900</span>
         </div>
         <div class="health-track boss-track" role="progressbar" aria-label="BOSS 生命值" aria-valuemin="0" id="boss-health-bar">
           <div class="health-fill boss-fill" id="boss-health-fill"></div>
@@ -38,7 +55,7 @@
 
       <div class="fighter player-fighter" id="player-fighter">
         <div class="fighter-shadow" aria-hidden="true"></div>
-        <div class="fighter-token player-token" aria-hidden="true"><span>勇</span></div>
+        <img class="fighter-token fighter-image player-token" id="player-image" src="assets/player.png" alt="" aria-hidden="true">
         <div class="fighter-name">旅團勇者 <span>YOU</span></div>
         <div class="fighter-status">蓄勢待發</div>
       </div>
@@ -46,24 +63,24 @@
       <div class="fighter boss-fighter" id="boss-fighter">
         <div class="target-group" role="group" aria-label="選擇攻擊部位">
           <button class="part-button is-selected" type="button" data-part="head" aria-pressed="true" aria-label="鎖定頭部">
-            <span class="part-icon" aria-hidden="true">◈</span>
+            <img class="part-icon" src="assets/part_head.png" alt="" aria-hidden="true">
             <span class="part-name">頭部</span>
             <span class="part-state" id="part-state-head">弱點</span>
           </button>
           <button class="part-button" type="button" data-part="weapon" aria-pressed="false" aria-label="鎖定武器">
-            <span class="part-icon" aria-hidden="true">⚔</span>
+            <img class="part-icon" src="assets/part_weapon.png" alt="" aria-hidden="true">
             <span class="part-name">武器</span>
             <span class="part-state" id="part-state-weapon">完整</span>
           </button>
           <button class="part-button" type="button" data-part="armor" aria-pressed="false" aria-label="鎖定胸甲">
-            <span class="part-icon" aria-hidden="true">⬡</span>
+            <img class="part-icon" src="assets/part_chest.png" alt="" aria-hidden="true">
             <span class="part-name">胸甲</span>
             <span class="part-state" id="part-state-armor">完整</span>
           </button>
         </div>
         <div class="fighter-shadow boss-shadow" aria-hidden="true"></div>
-        <div class="fighter-token boss-token" aria-hidden="true"><span>龍</span></div>
-        <div class="fighter-name">熔岩巨龍 <span>BOSS</span></div>
+        <img class="fighter-token fighter-image boss-token" id="boss-image" src="assets/boss_1.png" alt="" aria-hidden="true">
+        <div class="fighter-name"><strong id="boss-fighter-name">史萊姆王</strong> <span>BOSS</span></div>
         <div class="fighter-status" id="boss-status">鎖定中：頭部</div>
       </div>
 
@@ -126,6 +143,46 @@
         </div>
       </div>
       <button class="replay-button" id="replay-button" type="button">再戰一局 <span aria-hidden="true">↗</span></button>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="inventory-modal" hidden>
+    <section class="result-modal inventory-modal" role="dialog" aria-modal="true" aria-labelledby="inventory-title">
+      <div class="modal-heading">
+        <div>
+          <p class="eyebrow">EQUIPMENT & MATERIALS</p>
+          <h2 id="inventory-title">裝備背包</h2>
+        </div>
+        <button class="modal-close" type="button" data-modal-close="inventory-modal" aria-label="關閉背包">×</button>
+      </div>
+      <div class="equipped-summary">
+        <div><span>武器</span><strong id="equipped-weapon-name"></strong></div>
+        <div><span>防具</span><strong id="equipped-armor-name"></strong></div>
+        <div><span>攻擊力</span><strong id="equipment-attack-stat"></strong></div>
+        <div><span>最大 HP</span><strong id="equipment-health-stat"></strong></div>
+      </div>
+      <section class="inventory-section">
+        <h3>持有裝備</h3>
+        <div class="equipment-list" id="equipment-list"></div>
+      </section>
+      <section class="inventory-section">
+        <h3>素材</h3>
+        <ul class="material-list" id="material-list"></ul>
+      </section>
+    </section>
+  </div>
+
+  <div class="modal-backdrop" id="level-modal" hidden>
+    <section class="result-modal level-modal" role="dialog" aria-modal="true" aria-labelledby="level-title">
+      <div class="modal-heading">
+        <div>
+          <p class="eyebrow">SELECT STAGE</p>
+          <h2 id="level-title">切換關卡</h2>
+        </div>
+        <button class="modal-close" type="button" data-modal-close="level-modal" aria-label="關閉關卡選單">×</button>
+      </div>
+      <p class="modal-hint">選擇關卡會以目前裝備開始新的戰鬥。</p>
+      <div class="level-list" id="level-list"></div>
     </section>
   </div>
 

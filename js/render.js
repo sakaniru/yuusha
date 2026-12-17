@@ -2,24 +2,28 @@
   'use strict';
 
   var config = window.GAME_CONFIG;
-  var parts = Object.keys(config.boss.parts);
+  var parts = Object.keys(config.levels[0].boss.parts);
   var skillButtons = Array.prototype.slice.call(document.querySelectorAll('.skill-button'));
   var partButtons = Array.prototype.slice.call(document.querySelectorAll('.part-button'));
   var thresholdMarkers = Array.prototype.slice.call(document.querySelectorAll('.health-threshold'));
   var battlefield = document.querySelector('.battlefield');
   var playerFighter = document.getElementById('player-fighter');
   var bossFighter = document.getElementById('boss-fighter');
+  var playerImage = document.getElementById('player-image');
+  var bossImage = document.getElementById('boss-image');
   var soundToggle = document.getElementById('sound-toggle');
   var effectTimers = Object.create(null);
-  var originalPartIcons = {};
   var AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
   var audioContext = null;
   var activeOscillators = [];
   var soundEnabled = false;
+  var lastInventorySignature = '';
+  var lastLevelId = '';
 
+  playerImage.src = config.art.player;
   partButtons.forEach(function (button) {
     var partId = button.getAttribute('data-part');
-    originalPartIcons[partId] = button.querySelector('.part-icon').textContent;
+    button.querySelector('.part-icon').src = config.art.parts[partId];
   });
 
   playerFighter.querySelector('.player-token').style.setProperty('--attack-duration', config.feedback.playerAttackMs + 'ms');
@@ -28,6 +32,14 @@
   bossFighter.querySelector('.fighter-shadow').style.setProperty('--attack-duration', config.feedback.bossAttackMs + 'ms');
   bossFighter.querySelector('.boss-token').style.setProperty('--flash-duration', config.feedback.bossFlashMs + 'ms');
   battlefield.style.setProperty('--shake-duration', config.feedback.shakeMs + 'ms');
+  var backgroundProbe = new Image();
+  backgroundProbe.onload = function () {
+    battlefield.style.setProperty('--arena-background', 'url("' + config.art.background + '")');
+  };
+  backgroundProbe.onerror = function () {
+    battlefield.style.removeProperty('--arena-background');
+  };
+  backgroundProbe.src = config.art.background;
 
   function playTimedClass(element, className, duration) {
     if (effectTimers[className]) {
@@ -179,13 +191,21 @@
     text.textContent = current.toLocaleString() + ' / ' + max.toLocaleString() + (label ? ' ' + label : '');
   }
 
-  function render(state) {
+  function findLevel(levelId) {
+    return config.levels.find(function (level) {
+      return level.id === levelId;
+    }) || config.levels[0];
+  }
+
+  function render(state, profile, storageWarning) {
+    var level = findLevel(state.levelId);
+    var boss = level.boss;
     var bossHealthText = document.getElementById('boss-health-text');
     var playerHealthText = document.getElementById('player-health-text');
-    var bossPercentage = state.bossHp / config.boss.maxHp * 100;
+    var bossPercentage = state.bossHp / boss.maxHp * 100;
     var phaseLabel = '第一階段';
 
-    config.boss.phaseThresholds.forEach(function (phase, index) {
+    config.partBreakThresholds.forEach(function (phase, index) {
       if (bossPercentage < phase.percent) {
         phaseLabel = phase.label;
       }
@@ -199,7 +219,7 @@
       document.getElementById('boss-health-bar'),
       bossHealthText,
       state.bossHp,
-      config.boss.maxHp,
+      boss.maxHp,
       ''
     );
     setHealth(
@@ -207,75 +227,215 @@
       document.getElementById('player-health-bar'),
       playerHealthText,
       state.playerHp,
-      config.player.maxHp,
+      state.playerMaxHp,
       'HP'
     );
     document.getElementById('boss-phase').textContent = phaseLabel;
-    document.getElementById('boss-level').textContent = 'LV. ' + config.boss.level;
+    document.getElementById('boss-name').textContent = boss.name;
+    document.getElementById('boss-image').alt = boss.name;
+    if (bossImage.getAttribute('src') !== boss.image) {
+      bossImage.src = boss.image;
+    }
+    document.getElementById('boss-level').textContent = 'LV. ' + boss.level;
     document.getElementById('player-level').textContent = 'LV. ' + config.player.level;
-    document.getElementById('boss-status').textContent = '鎖定中：' + config.boss.parts[state.selectedPart].name;
+    document.getElementById('boss-fighter-name').textContent = boss.name;
+    document.getElementById('boss-health-label').textContent = boss.name + '生命';
+    document.getElementById('boss-status').textContent = '鎖定中：' + boss.parts[state.selectedPart].name;
     document.getElementById('player-fighter').querySelector('.fighter-status').textContent =
-      state.playerHp / config.player.maxHp * 100 <= config.player.criticalHpPercent ? '狀態危急' : '蓄勢待發';
+      state.playerHp / state.playerMaxHp * 100 <= config.player.criticalHpPercent ? '狀態危急' : '蓄勢待發';
 
     partButtons.forEach(function (button) {
       var partId = button.getAttribute('data-part');
+      var part = boss.parts[partId];
       var isDestroyed = state.destroyedParts.indexOf(partId) !== -1;
       var isSelected = state.selectedPart === partId;
       var icon = button.querySelector('.part-icon');
+      button.querySelector('.part-name').textContent = part.name;
       button.classList.toggle('is-selected', isSelected);
       button.classList.toggle('is-destroyed', isDestroyed);
       button.style.filter = isDestroyed ? 'grayscale(1)' : '';
-      icon.textContent = isDestroyed ? '╳' : originalPartIcons[partId];
+      icon.alt = isDestroyed ? part.name + '，已破壞' : '';
       button.setAttribute('aria-pressed', String(isSelected));
       button.disabled = isDestroyed || state.result !== null;
-      button.setAttribute('aria-label', (isSelected ? '鎖定' : '選擇') + config.boss.parts[partId].name + (isDestroyed ? '，已破壞' : ''));
+      button.setAttribute('aria-label', (isSelected ? '鎖定' : '選擇') + part.name + (isDestroyed ? '，已破壞' : ''));
       document.getElementById('part-state-' + partId).textContent =
-        isDestroyed ? '已破壞 ✕' : (partId === config.boss.defaultTarget ? '弱點' : '完整');
+        isDestroyed ? '已破壞 ✕' : (partId === config.defaultTarget ? '弱點' : '完整');
     });
 
     skillButtons.forEach(function (button) {
       var skillId = button.getAttribute('data-skill');
       var skill = config.skills[skillId];
+      var damage = Math.round(skill.damage * state.playerAttackPower / config.player.baseAttackPower);
       var remaining = Math.max(0, state.cooldowns[skillId] - Date.now());
       var cooldown = skill.cooldownMs;
       var mask = button.querySelector('.cooldown-mask');
       var label = button.querySelector('.cooldown-label');
       button.disabled = state.result !== null || remaining > 0;
-      button.setAttribute('aria-label', skill.name + '，造成 ' + skill.damage + ' 點傷害' + (remaining > 0 ? '，冷卻中' : ''));
+      button.setAttribute('aria-label', skill.name + '，造成 ' + damage + ' 點傷害' + (remaining > 0 ? '，冷卻中' : ''));
       button.classList.toggle('is-cooling', remaining > 0);
       mask.style.setProperty('--cooldown-progress', (remaining / cooldown * 100) + '%');
       label.textContent = remaining > 0 ? (remaining / 1000).toFixed(1) + 's' : '';
     });
 
+    document.getElementById('current-level-label').textContent = level.label;
+    document.getElementById('coin-count').textContent = profile.coins.toLocaleString();
+    document.getElementById('save-status').textContent = storageWarning || '本機自動存檔';
+    renderEquipmentSummary(profile, state);
+    renderInventory(profile);
+    renderLevelOptions(level);
+
     if (state.result && document.getElementById('result-modal').hidden) {
-      showResult(state);
+      showResult(state, level);
     }
   }
 
-  function showResult(state) {
+  function renderEquipmentSummary(profile, state) {
+    var weapon = config.equipment[profile.equipped.weapon];
+    var armor = config.equipment[profile.equipped.armor];
+    document.getElementById('equipped-weapon-name').textContent = weapon.name;
+    document.getElementById('equipped-armor-name').textContent = armor.name;
+    document.getElementById('equipment-attack-stat').textContent = String(state.playerAttackPower);
+    document.getElementById('equipment-health-stat').textContent = String(state.playerMaxHp);
+  }
+
+  function renderInventory(profile) {
+    var signature = JSON.stringify([profile.equipmentInventory, profile.equipped, profile.materials]);
+    if (signature === lastInventorySignature) {
+      return;
+    }
+    lastInventorySignature = signature;
+
+    var equipmentList = document.getElementById('equipment-list');
+    var materialList = document.getElementById('material-list');
+    var equipmentCounts = {};
+    equipmentList.innerHTML = '';
+    materialList.innerHTML = '';
+    profile.equipmentInventory.forEach(function (itemId) {
+      equipmentCounts[itemId] = (equipmentCounts[itemId] || 0) + 1;
+    });
+
+    var equipmentIds = Object.keys(equipmentCounts);
+    if (!equipmentIds.length) {
+      var emptyEquipment = document.createElement('p');
+      emptyEquipment.className = 'empty-state';
+      emptyEquipment.textContent = '目前沒有裝備。';
+      equipmentList.appendChild(emptyEquipment);
+    }
+
+    equipmentIds.forEach(function (itemId) {
+      var item = config.equipment[itemId];
+      var isEquipped = profile.equipped[item.slot] === itemId;
+      var itemRow = document.createElement('div');
+      var itemCopy = document.createElement('div');
+      var itemName = document.createElement('strong');
+      var itemStats = document.createElement('small');
+      var stats = [];
+      var equipButton = document.createElement('button');
+
+      itemRow.className = 'equipment-item';
+      itemCopy.className = 'equipment-item-copy';
+      itemName.textContent = item.name + (equipmentCounts[itemId] > 1 ? ' × ' + equipmentCounts[itemId] : '');
+      if (item.attackBonus) {
+        stats.push('攻擊力 +' + item.attackBonus);
+      }
+      if (item.maxHpBonus) {
+        stats.push('最大 HP +' + item.maxHpBonus);
+      }
+      itemStats.textContent = (item.slot === 'weapon' ? '武器' : '防具') + ' ・ ' + (stats.join('／') || '基礎裝備');
+      equipButton.className = 'equip-button';
+      equipButton.type = 'button';
+      equipButton.setAttribute('data-equip-id', itemId);
+      equipButton.textContent = isEquipped ? '已穿戴' : '穿戴';
+      equipButton.disabled = isEquipped;
+      itemCopy.appendChild(itemName);
+      itemCopy.appendChild(itemStats);
+      itemRow.appendChild(itemCopy);
+      itemRow.appendChild(equipButton);
+      equipmentList.appendChild(itemRow);
+    });
+
+    var materialIds = Object.keys(config.materials).filter(function (materialId) {
+      return profile.materials[materialId] > 0;
+    });
+    if (!materialIds.length) {
+      var emptyMaterials = document.createElement('li');
+      emptyMaterials.className = 'empty-state';
+      emptyMaterials.textContent = '尚未取得素材。';
+      materialList.appendChild(emptyMaterials);
+    } else {
+      materialIds.forEach(function (materialId) {
+        var materialRow = document.createElement('li');
+        var materialName = document.createElement('span');
+        var materialAmount = document.createElement('strong');
+        materialName.textContent = config.materials[materialId];
+        materialAmount.textContent = '× ' + profile.materials[materialId];
+        materialRow.appendChild(materialName);
+        materialRow.appendChild(materialAmount);
+        materialList.appendChild(materialRow);
+      });
+    }
+  }
+
+  function renderLevelOptions(currentLevel) {
+    if (lastLevelId === currentLevel.id) {
+      return;
+    }
+    lastLevelId = currentLevel.id;
+
+    var levelList = document.getElementById('level-list');
+    levelList.innerHTML = '';
+    config.levels.forEach(function (level) {
+      var button = document.createElement('button');
+      var copy = document.createElement('span');
+      var name = document.createElement('strong');
+      var stats = document.createElement('small');
+      var status = document.createElement('span');
+      var isCurrent = level.id === currentLevel.id;
+
+      button.className = 'stage-option' + (isCurrent ? ' is-current' : '');
+      button.type = 'button';
+      button.setAttribute('data-level-id', level.id);
+      button.setAttribute('aria-pressed', String(isCurrent));
+      button.disabled = isCurrent;
+      copy.className = 'stage-option-copy';
+      name.textContent = level.label;
+      stats.textContent = level.boss.name + ' ・ HP ' + level.boss.maxHp.toLocaleString() +
+        ' ・ 攻擊 ' + level.boss.attackDamage;
+      status.className = 'stage-current-label';
+      status.textContent = isCurrent ? '目前關卡' : '前往關卡 →';
+      copy.appendChild(name);
+      copy.appendChild(stats);
+      button.appendChild(copy);
+      button.appendChild(status);
+      levelList.appendChild(button);
+    });
+  }
+
+  function showResult(state, level) {
     var won = state.result === 'win';
     var modal = document.getElementById('result-modal');
     document.getElementById('result-title').textContent = won ? '討伐完成' : '挑戰失敗';
-    document.getElementById('result-message').textContent = won ? '熔岩巨龍已被擊敗！' : '勇者倒下了，再整備一下重新挑戰吧。';
+    document.getElementById('result-message').textContent =
+      won ? level.boss.name + '已被擊敗！' : '勇者倒下了，再整備一下重新挑戰吧。';
     document.getElementById('destroyed-parts').innerHTML = '';
     document.getElementById('loot-list').innerHTML = '';
 
     if (state.destroyedParts.length) {
       state.destroyedParts.forEach(function (partId) {
-        appendListItem('destroyed-parts', config.boss.parts[partId].name);
+        appendListItem('destroyed-parts', level.boss.parts[partId].name);
       });
     } else {
       appendListItem('destroyed-parts', '尚無部位破壞');
     }
 
     if (won) {
-      config.lootTable.victory.forEach(function (reward) {
-        appendListItem('loot-list', reward);
+      appendListItem('loot-list', '金幣 × ' + state.rewardSummary.coins);
+      state.rewardSummary.equipment.forEach(function (itemId) {
+        appendListItem('loot-list', '裝備：' + config.equipment[itemId].name);
       });
-      state.destroyedParts.forEach(function (partId) {
-        config.lootTable.parts[partId].forEach(function (reward) {
-          appendListItem('loot-list', reward);
-        });
+      Object.keys(state.rewardSummary.materials).forEach(function (materialId) {
+        var amount = state.rewardSummary.materials[materialId];
+        appendListItem('loot-list', config.materials[materialId] + ' × ' + amount);
       });
     } else {
       appendListItem('loot-list', '未獲得寶物');
