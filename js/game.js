@@ -7,30 +7,70 @@
   var state;
 
   function createInitialState() {
-    var partHealth = {};
-    Object.keys(config.boss.parts).forEach(function (partId) {
-      partHealth[partId] = config.boss.parts[partId].maxHp;
+    var cooldowns = {};
+    Object.keys(config.skills).forEach(function (skillId) {
+      cooldowns[skillId] = 0;
     });
 
     return {
       bossHp: config.boss.maxHp,
       playerHp: config.player.maxHp,
-      partHealth: partHealth,
       destroyedParts: [],
+      triggeredThresholds: [],
       selectedPart: config.boss.defaultTarget,
-      cooldowns: { attack: 0, heavy: 0, ultimate: 0 },
+      cooldowns: cooldowns,
+      nextBossAttackAt: Date.now() + config.boss.attackIntervalMs,
       result: null
     };
   }
 
   function selectPart(partId) {
-    if (state.result || state.destroyedParts.indexOf(partId) !== -1) {
+    if (!config.boss.parts[partId] || state.result || state.destroyedParts.indexOf(partId) !== -1) {
       return;
     }
 
     state.selectedPart = partId;
     window.GameRenderer.setBattleLog('已鎖定' + config.boss.parts[partId].name + '，選擇技能發動攻擊。');
     render();
+  }
+
+  function firstAvailablePart() {
+    return Object.keys(config.boss.parts).find(function (partId) {
+      return state.destroyedParts.indexOf(partId) === -1;
+    }) || null;
+  }
+
+  function processPartBreakThresholds(previousBossHp) {
+    var brokenNames = [];
+
+    config.boss.phaseThresholds.forEach(function (threshold) {
+      var thresholdHp = config.boss.maxHp * threshold.percent / 100;
+      var alreadyTriggered = state.triggeredThresholds.indexOf(threshold.percent) !== -1;
+      if (alreadyTriggered || previousBossHp < thresholdHp || state.bossHp >= thresholdHp) {
+        return;
+      }
+
+      state.triggeredThresholds.push(threshold.percent);
+      var partId = state.selectedPart;
+      if (state.destroyedParts.indexOf(partId) !== -1) {
+        partId = firstAvailablePart();
+      }
+      if (!partId) {
+        return;
+      }
+
+      state.destroyedParts.push(partId);
+      brokenNames.push(config.boss.parts[partId].name);
+      if (state.selectedPart === partId) {
+        state.selectedPart = firstAvailablePart() || partId;
+      }
+    });
+
+    if (brokenNames.length) {
+      window.GameRenderer.setBattleLog('部位破壞！' + brokenNames.join('、') + '已破壞。', true);
+    }
+
+    return brokenNames.length > 0;
   }
 
   function useSkill(skillId) {
@@ -41,36 +81,34 @@
       return;
     }
 
-    var part = config.boss.parts[state.selectedPart];
-    var damage = Math.round(skill.damage * part.damageMultiplier);
+    var previousBossHp = state.bossHp;
     state.cooldowns[skillId] = now + skill.cooldownMs;
-    state.bossHp = Math.max(0, state.bossHp - damage);
-    state.partHealth[state.selectedPart] = Math.max(0, state.partHealth[state.selectedPart] - damage);
-
-    if (state.partHealth[state.selectedPart] === 0 && state.destroyedParts.indexOf(state.selectedPart) === -1) {
-      state.destroyedParts.push(state.selectedPart);
-      window.GameRenderer.setBattleLog(part.name + '破壞！造成 ' + damage + ' 點傷害。');
-      var nextTarget = Object.keys(config.boss.parts).find(function (partId) {
-        return state.destroyedParts.indexOf(partId) === -1;
-      });
-      if (nextTarget) {
-        state.selectedPart = nextTarget;
-      }
-    } else {
-      window.GameRenderer.setBattleLog('對' + part.name + '造成 ' + damage + ' 點傷害！');
+    state.bossHp = Math.max(0, state.bossHp - skill.damage);
+    var brokePart = processPartBreakThresholds(previousBossHp);
+    if (!brokePart) {
+      window.GameRenderer.setBattleLog('對熔岩巨龍造成 ' + skill.damage + ' 點傷害！');
     }
 
     window.GameRenderer.flashBoss();
 
     if (state.bossHp === 0) {
       state.result = 'win';
-    } else {
-      state.playerHp = Math.max(0, state.playerHp - config.player.counterDamage);
+    }
+
+    render();
+  }
+
+  function tick() {
+    if (!state.result && Date.now() >= state.nextBossAttackAt) {
+      state.nextBossAttackAt = Date.now() + config.boss.attackIntervalMs;
+      state.playerHp = Math.max(0, state.playerHp - config.boss.attackDamage);
+      window.GameRenderer.setBattleLog(
+        '熔岩巨龍發動反擊！你受到 ' + config.boss.attackDamage + ' 點傷害。'
+      );
       if (state.playerHp === 0) {
         state.result = 'lose';
       }
     }
-
     render();
   }
 
@@ -101,5 +139,5 @@
 
   state = createInitialState();
   render();
-  window.setInterval(render, config.renderIntervalMs);
+  window.setInterval(tick, config.renderIntervalMs);
 }());
