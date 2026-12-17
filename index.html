@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111522">
+  <title>勇者之魂｜討伐戰</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game-shell" aria-label="勇者之魂討伐戰">
+    <header class="boss-header">
+      <div class="boss-heading">
+        <div>
+          <p class="eyebrow">BOSS RAID <span>・</span> 深淵討伐</p>
+          <h1>熔岩巨龍 <span class="boss-level" id="boss-level"></span></h1>
+        </div>
+        <div class="phase-badge" id="boss-phase">第一階段</div>
+      </div>
+      <div class="boss-health">
+        <div class="health-labels">
+          <span>巨龍生命</span>
+          <span id="boss-health-text">1,200 / 1,200</span>
+        </div>
+        <div class="health-track boss-track" role="progressbar" aria-label="BOSS 生命值" aria-valuemin="0" id="boss-health-bar">
+          <div class="health-fill boss-fill" id="boss-health-fill"></div>
+          <span class="health-threshold" aria-hidden="true"><i></i></span>
+          <span class="health-threshold" aria-hidden="true"><i></i></span>
+        </div>
+      </div>
+    </header>
+
+    <section class="battlefield" aria-label="戰鬥場地">
+      <div class="battle-caption"><span class="live-dot"></span> 討伐進行中 <span class="caption-divider">/</span> 點擊部位進行鎖定</div>
+      <div class="battle-glow" aria-hidden="true"></div>
+      <div class="ground-line" aria-hidden="true"></div>
+
+      <div class="fighter player-fighter" id="player-fighter">
+        <div class="fighter-shadow" aria-hidden="true"></div>
+        <div class="fighter-token player-token" aria-hidden="true"><span>勇</span></div>
+        <div class="fighter-name">旅團勇者 <span>YOU</span></div>
+        <div class="fighter-status">蓄勢待發</div>
+      </div>
+
+      <div class="fighter boss-fighter" id="boss-fighter">
+        <div class="target-group" role="group" aria-label="選擇攻擊部位">
+          <button class="part-button is-selected" type="button" data-part="head" aria-pressed="true" aria-label="鎖定頭部">
+            <span class="part-icon" aria-hidden="true">◈</span>
+            <span class="part-name">頭部</span>
+            <span class="part-state" id="part-state-head">弱點</span>
+          </button>
+          <button class="part-button" type="button" data-part="weapon" aria-pressed="false" aria-label="鎖定武器">
+            <span class="part-icon" aria-hidden="true">⚔</span>
+            <span class="part-name">武器</span>
+            <span class="part-state" id="part-state-weapon">完整</span>
+          </button>
+          <button class="part-button" type="button" data-part="armor" aria-pressed="false" aria-label="鎖定胸甲">
+            <span class="part-icon" aria-hidden="true">⬡</span>
+            <span class="part-name">胸甲</span>
+            <span class="part-state" id="part-state-armor">完整</span>
+          </button>
+        </div>
+        <div class="fighter-shadow boss-shadow" aria-hidden="true"></div>
+        <div class="fighter-token boss-token" aria-hidden="true"><span>龍</span></div>
+        <div class="fighter-name">熔岩巨龍 <span>BOSS</span></div>
+        <div class="fighter-status" id="boss-status">鎖定中：頭部</div>
+      </div>
+
+      <div class="battle-log" id="battle-log" aria-live="polite">選擇部位，再使用技能發動攻擊。</div>
+    </section>
+
+    <footer class="action-bar">
+      <section class="player-health" aria-label="玩家生命值">
+        <div class="player-health-heading">
+          <div class="mini-avatar" aria-hidden="true">勇</div>
+          <div>
+            <div class="player-name">旅團勇者 <span id="player-level"></span></div>
+            <div class="player-health-numbers" id="player-health-text">820 / 820 HP</div>
+          </div>
+        </div>
+        <div class="health-track player-track" role="progressbar" aria-label="玩家生命值" aria-valuemin="0" id="player-health-bar">
+          <div class="health-fill player-fill" id="player-health-fill"></div>
+        </div>
+      </section>
+
+      <div class="action-divider" aria-hidden="true"></div>
+
+      <section class="skill-list" aria-label="戰鬥技能">
+        <button class="skill-button" type="button" data-skill="attack" aria-label="普攻技能">
+          <span class="skill-icon attack-icon" aria-hidden="true">✦</span>
+          <span class="skill-copy"><strong>普攻</strong><small>快速斬擊</small></span>
+          <span class="cooldown-mask" aria-hidden="true"><span></span></span>
+          <span class="cooldown-label" aria-live="off"></span>
+        </button>
+        <button class="skill-button" type="button" data-skill="heavy" aria-label="重擊技能">
+          <span class="skill-icon heavy-icon" aria-hidden="true">✧</span>
+          <span class="skill-copy"><strong>重擊</strong><small>蓄力破甲</small></span>
+          <span class="cooldown-mask" aria-hidden="true"><span></span></span>
+          <span class="cooldown-label" aria-live="off"></span>
+        </button>
+        <button class="skill-button ultimate-button" type="button" data-skill="ultimate" aria-label="必殺技">
+          <span class="skill-icon ultimate-icon" aria-hidden="true">✹</span>
+          <span class="skill-copy"><strong>必殺技</strong><small>勇者終結斬</small></span>
+          <span class="cooldown-mask" aria-hidden="true"><span></span></span>
+          <span class="cooldown-label" aria-live="off"></span>
+        </button>
+      </section>
+    </footer>
+  </main>
+
+  <div class="modal-backdrop" id="result-modal" hidden>
+    <section class="result-modal" role="dialog" aria-modal="true" aria-labelledby="result-title">
+      <div class="result-emblem" aria-hidden="true">✦</div>
+      <p class="eyebrow">BATTLE RESULT</p>
+      <h2 id="result-title">討伐完成</h2>
+      <p class="result-message" id="result-message">熔岩巨龍已被擊敗！</p>
+      <div class="result-details">
+        <div class="result-column">
+          <h3>已破壞部位</h3>
+          <ul id="destroyed-parts"></ul>
+        </div>
+        <div class="result-column">
+          <h3>獲得寶物</h3>
+          <ul id="loot-list"></ul>
+        </div>
+      </div>
+      <button class="replay-button" id="replay-button" type="button">再戰一局 <span aria-hidden="true">↗</span></button>
+    </section>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
